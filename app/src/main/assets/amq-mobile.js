@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.4.3, ekran gry ABCD)
+// @name         AMQ Mobile (v0.5.7, gra ABCD + menu główne)
 // @namespace    amq-mobile
-// @version      0.4.3
+// @version      0.5.7
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -36,6 +36,7 @@
 
   // 2) CSS — tylko ekran quizu (#quizPage bez .hidden), tylko pion i wąski ekran
   const Q = '#gameChatPage:has(#quizPage:not(.hidden))';
+  const M = 'body:has(#mainPage:not(.hidden))';   // menu główne widoczne
   const css = `
 @media (max-width: 1100px) and (orientation: portrait) {
   html, body { overflow-x: hidden !important; }
@@ -51,16 +52,30 @@
 
   /* góra: wyjście, licznik rundy, tytuł anime */
   __Q__ #qpLeaveButton { position: fixed !important; top: 0 !important; left: 0 !important; z-index: 50; }
-  __Q__ #qpCounter { position: fixed !important; top: 8px !important; left: 50% !important; z-index: 50; }
-  /* tytuł anime: pasek pod górną belką, jedna linia (tekst siedzi w #qpAnimeNameContainer, nie w Hiderze) */
+  /* licznik piosenek: mała pigułka po lewej stronie paska z tytułem (górna belka zostaje dla ikon AMQ) */
+  __Q__ #qpCounter { position: fixed !important; top: 54px !important; left: 10px !important; transform: none !important;
+    z-index: 60; width: auto !important; height: 24px !important; min-width: 44px; padding: 0 8px !important; margin: 0 !important;
+    background: rgba(255,255,255,.14) !important; border: 0 !important; border-radius: 12px !important;
+    box-shadow: none !important; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  __Q__ #qpCounter * { font-size: 14px !important; font-weight: 600 !important; line-height: 24px !important;
+    color: #fff !important; transform: none !important; }
+
+  /* tytuł anime: ciemny pasek pod górną belką, biały tekst, do dwóch linii (długie tytuły się zawijają, nie są ucinane) */
   __Q__ #qpAnimeNameContainer { position: fixed !important; top: 44px !important; left: 0 !important; right: 0 !important;
-    width: auto !important; height: 28px !important; margin: 0 !important; background: transparent !important;
-    box-shadow: none !important; z-index: 50; overflow: hidden; }
-  __Q__ #qpAnimeNameContainer * { font-size: 15px !important; line-height: 28px !important; white-space: nowrap !important;
-    overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    width: auto !important; height: 44px !important; margin: 0 !important; padding: 0 64px !important; box-sizing: border-box;
+    background: rgba(0,0,0,.55) !important; box-shadow: none !important; z-index: 50; overflow: hidden;
+    display: flex !important; align-items: center; justify-content: center; }
+  __Q__ #qpAnimeNameContainer * { font-size: 15px !important; font-weight: 600 !important; line-height: 1.15 !important;
+    color: #fff !important; text-shadow: none !important; white-space: normal !important;
+    overflow: visible !important; text-overflow: clip !important; max-width: 100%; text-align: center; }
+  /* faza zgadywania: AMQ pokazuje swoją zasłonę (#qpAnimeNameHider); my chowamy poprzedni tytuł i dajemy "?" */
+  __Q__ #qpAnimeNameHider { opacity: 0 !important; pointer-events: none !important; }
+  html.amq-guessing __Q__ #qpAnimeNameContainer * { visibility: hidden !important; }
+  html.amq-guessing __Q__ #qpAnimeNameContainer::before { content: "?"; display: block; text-align: center;
+    font-size: 16px; font-weight: 600; line-height: 44px; color: #c3cad4; }
 
   /* wideo 16:9 na całą szerokość */
-  __Q__ #qpVideoOverflowContainer { position: fixed !important; top: 72px !important; left: 0 !important; right: 0 !important;
+  __Q__ #qpVideoOverflowContainer { position: fixed !important; top: 88px !important; left: 0 !important; right: 0 !important;
     width: auto !important; height: auto !important; aspect-ratio: 16 / 9; margin: 0 !important; }
   __Q__ #qpVideoContainerInner { position: absolute !important; top: 0 !important; left: 0 !important;
     width: 100% !important; height: 100% !important; }
@@ -85,6 +100,29 @@
   __Q__ .qpMultipleChoiceEntryText { white-space: normal !important; font-size: 17px !important;
     line-height: 1.15 !important; text-align: center; transform: none !important; }
   __Q__ .amqSubName { font-size: 13px; opacity: .75; line-height: 1.1; margin-top: 4px; text-align: center; }
+  /* Vote Skip: oryginał AMQ chowamy (zostaje w DOM), pokazujemy własny przycisk #amqSkip, który go klika */
+  __Q__ #qpVideoSkipContainer { visibility: hidden !important; pointer-events: none !important; }
+  #amqSkip { display: none; }
+  #amqSkip.show { display: flex; position: fixed; right: 12px; top: calc(var(--amq-mc-top, 300px) - 68px);
+    width: 120px; height: 44px; padding: 0; flex-direction: column !important; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.7); color: #eef1f6; border: 1px solid #4aa3ff; border-radius: 10px; z-index: 60; font-family: inherit; }
+  #amqSkip .t, #amqSkip .v { display: block !important; }
+  #amqSkip .t { font-size: 15px; font-weight: 600; line-height: 1.1; }
+  #amqSkip .v { font-size: 11px; color: #c3cad4; line-height: 1.1; }
+
+  /* kontenery strony nie mogą mieć sztywnych 1000 px (wszystkie ekrany) */
+  html, body, #mainContainer, #gameContainer { min-width: 0 !important; width: 100% !important; max-width: 100vw !important; overflow-x: hidden !important; }
+  #mainPage, #gameChatPage { left: 0 !important; width: 100% !important; min-width: 0 !important; }
+
+  /* menu główne: logo + przyciski w jednej kolumnie, boczne panele (News, Avatar Drive) schowane */
+  __M__ #mainPage > .col-xs-4 { display: none !important; }
+  __M__ #mainPage > .col-xs-4:has(#mainMenu) { display: block !important; width: 100% !important; float: none !important;
+    left: 0 !important; margin: 0 !important; padding: 0 !important; }
+  __M__ #mainMenu { position: fixed !important; left: 16px !important; right: 16px !important; top: auto !important;
+    bottom: 96px !important; width: auto !important; margin: 0 !important; padding: 0 !important; }
+  __M__ #mainMenu .mainMenuButton { width: 100% !important; margin: 0 0 12px !important; min-height: 60px; box-sizing: border-box; }
+  __M__ #mainMenu .mainMenuButton h1 { font-size: 26px !important; line-height: 60px !important; }
+
   /* pasek graczy nad dolnym paskiem (nasz własny element #amqPlayers) */
   #amqPlayers { display: none; }
   body:has(#quizPage:not(.hidden)) #amqPlayers { display: flex; position: fixed; left: 0; right: 0; bottom: 56px; height: 64px;
@@ -94,7 +132,7 @@
   #amqPlayers .amqChip.self { border-color: #4aa3ff; }
   #amqPlayers .amqChipName { font-size: 12px; color: #9aa4b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #amqPlayers .amqChipScore { font-size: 20px; font-weight: 700; line-height: 1.1; }
-}`.replaceAll('__Q__', Q).replace('__QUESTS__', HIDE_DAILY_QUESTS
+}`.replaceAll('__Q__', Q).replaceAll('__M__', M).replace('__QUESTS__', HIDE_DAILY_QUESTS
     ? 'body:has(#quizPage:not(.hidden)) #questContainer { display: none !important; }' : '');
 
   const st = document.createElement('style');
@@ -132,6 +170,29 @@
       chip.append(n, sc); strip.appendChild(chip);
     });
   }, 500);
+
+  // 2d) własny przycisk Skip: klika oryginalny #qpVideoVoteSkip i pokazuje licznik głosów
+  const skipBtn = document.createElement('button');
+  skipBtn.id = 'amqSkip';
+  skipBtn.innerHTML = '<span class="t">Skip</span><span class="v"></span>';
+  skipBtn.addEventListener('click', () => { document.querySelector('#qpVideoVoteSkip')?.click(); });
+  onReady(() => document.body.appendChild(skipBtn));
+  setInterval(() => {
+    const c = document.querySelector('#qpVideoSkipContainer');
+    const on = !!(c && document.querySelector('#quizPage:not(.hidden)') && !c.classList.contains('hide'));
+    skipBtn.classList.toggle('show', on);
+    if (on) {
+      const v = (document.querySelector('#qpVideoVoteState')?.textContent || '').replace(/\s+/g, ' ').trim();
+      const el = skipBtn.querySelector('.v');
+      if (el.textContent !== v) el.textContent = v;
+    }
+  }, 300);
+
+  // 2e) faza zgadywania = widoczna zasłona tytułu AMQ; klasa na <html> steruje chowaniem poprzedniego tytułu
+  setInterval(() => {
+    const h = document.querySelector('#qpAnimeNameHider');
+    document.documentElement.classList.toggle('amq-guessing', !!(h && h.getClientRects().length > 0));
+  }, 250);
 
   // 3) druga nazwa anime pod główną (dane z gniazda)
   const waitFor = (cond, cb) => { const t = setInterval(() => { if (cond()) { clearInterval(t); cb(); } }, 500); };
