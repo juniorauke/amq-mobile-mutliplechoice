@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.5.7, gra ABCD + menu główne)
+// @name         AMQ Mobile (v0.8.5, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.5.7
+// @version      0.8.5
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -37,6 +37,7 @@
   // 2) CSS — tylko ekran quizu (#quizPage bez .hidden), tylko pion i wąski ekran
   const Q = '#gameChatPage:has(#quizPage:not(.hidden))';
   const M = 'body:has(#mainPage:not(.hidden))';   // menu główne widoczne
+  const L = '#gameChatPage:has(#lobbyPage:not(.hidden))';   // lobby widoczne
   const css = `
 @media (max-width: 1100px) and (orientation: portrait) {
   html, body { overflow-x: hidden !important; }
@@ -123,17 +124,162 @@
   __M__ #mainMenu .mainMenuButton { width: 100% !important; margin: 0 0 12px !important; min-height: 60px; box-sizing: border-box; }
   __M__ #mainMenu .mainMenuButton h1 { font-size: 26px !important; line-height: 60px !important; }
 
+  /* PANEL ZNAJOMYCH: zamknięty = niewidoczny, otwarty (klasa .open) = arkusz nad dolną belką.
+     AMQ otwiera go przesunięciem + klasą .open; tu przesunięcia wyłączamy i sterujemy widocznością. */
+  #socialTab { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 44px !important; top: auto !important;
+    width: auto !important; height: min(60vh, 460px) !important; margin: 0 !important; transform: none !important;
+    background: #1f232b !important; border-radius: 16px 16px 0 0 !important; box-shadow: 0 -4px 16px rgba(0,0,0,.4) !important; z-index: 880 !important; }
+  #socialTab:not(.open) { visibility: hidden !important; pointer-events: none !important; }
+  #socialTabContainer { position: absolute !important; left: 0 !important; right: 0 !important; top: 0 !important; bottom: 44px !important;
+    width: auto !important; height: auto !important; margin: 0 !important; transform: none !important; overflow-y: auto !important; }
+  #socailTabFooter { position: absolute !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+    width: auto !important; height: 44px !important; margin: 0 !important; transform: none !important; }
+  /* inne wysuwane okienka (np. menu pod zębatką): zamknięte nie mogą wystawać nad belkę */
+  .popOut:not(.open) { visibility: hidden !important; pointer-events: none !important; }
+
+  /* DOLNY PASEK (wszystkie ekrany): jedna belka 44 px; elementy przypięte na stałe (fixed), niezależnie od rodziców */
+  #footerMenuBarBackground { display: block !important; position: fixed !important; left: 0 !important; right: 0 !important;
+    bottom: 0 !important; top: auto !important; width: auto !important; height: 44px !important; margin: 0 !important;
+    transform: none !important; background: #1f232b !important; border-top: 1px solid #2c323d !important;
+    box-shadow: none !important; z-index: 1 !important; }
+  #footerMenuBar { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+    width: auto !important; height: 44px !important; margin: 0 !important; transform: none !important; z-index: 901 !important; }
+  /* prawa część paska AMQ (#rightMenuBarPartContainer) jest pozycjonowana absolutnie i przesłania/przesuwa nasze elementy:
+     robimy z niej zwykły pasek na całą szerokość, bez cieni i skośnych teł */
+  #rightMenuBarPartContainer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+    width: auto !important; height: 44px !important; margin: 0 !important; transform: none !important; filter: none !important;
+    will-change: auto !important; contain: none !important; overflow: visible !important; background: none !important;
+    box-shadow: none !important; z-index: 1500 !important; }
+  .leftRightButtonBottom::before, .leftRightButtonBottom::after, .rightLeftButtonBottom::before, .rightLeftButtonBottom::after,
+  #rightMenuBarPartContainer::before, #rightMenuBarPartContainer::after { display: none !important; background: none !important; }
+  #mainMenuSocialButton, #xpOuterContainer, #currencyContainer, #menuBarOptionContainer, #avatarUserImgContainer {
+    position: fixed !important; top: auto !important; margin: 0 !important; transform: none !important; background: none !important;
+    box-shadow: none !important; z-index: 2000 !important; }
+  #mainMenuSocialButton *, #currencyContainer *, #menuBarOptionContainer *, #avatarUserImgContainer * { transform: none !important; }
+  #mainMenuSocialButton { left: 6px !important; right: auto !important; bottom: 0 !important; width: 124px !important; height: 44px !important; }
+  #mainMenuSocialButtonInner { position: static !important; width: 100% !important; height: 44px !important; margin: 0 !important;
+    display: flex !important; align-items: center; gap: 6px; background: none !important; }
+  #mainMenuSocialButtonIconContainer { position: static !important; width: 26px !important; height: 26px !important; margin: 0 !important; flex: none; }
+  #mainMenuSocialButtonIconContainer i { position: static !important; font-size: 22px !important; line-height: 26px !important; width: auto !important; height: auto !important; }
+  #mmSocialButtonOnlineContainer { position: static !important; width: auto !important; height: 44px !important; margin: 0 !important;
+    display: flex !important; flex-direction: column; justify-content: center; }
+  #mmSocialButtonOnlineContainer > h5 { display: none !important; }
+  #mmSocialButtonOnlineContainer .mmSocialButtonCountContainer { position: static !important; width: auto !important; height: auto !important;
+    margin: 0 !important; display: flex !important; gap: 10px; }
+  #mmSocialButtonOnlineContainer .mmSocialButtonOnlineCountContainer { position: static !important; width: auto !important; height: auto !important;
+    margin: 0 !important; text-align: center; }
+  #mmSocialButtonOnlineContainer h4 { font-size: 15px !important; line-height: 1.1 !important; margin: 0 !important; }
+  #mmSocialButtonOnlineContainer .mmSocialButtonOnlineCountContainer h5 { font-size: 10px !important; line-height: 1.1 !important; margin: 0 !important; }
+  #xpOuterContainer { left: -9999px !important; right: auto !important; bottom: 0 !important; width: 272px !important; height: 44px !important;
+    visibility: hidden !important; pointer-events: none !important; }
+  #currencyContainer { left: 208px !important; right: auto !important; bottom: 0 !important; width: 88px !important; height: 44px !important;
+    display: flex !important; align-items: center; gap: 4px; }
+  #currencyText { position: static !important; width: auto !important; min-width: 0 !important; height: auto !important; margin: 0 !important;
+    padding: 0 !important; flex: none; text-align: left !important; font-size: 14px !important; line-height: 1 !important; }
+  #currencyContainer .currencyIcon { position: static !important; width: 18px !important; height: 18px !important; margin: 0 !important; }
+  #menuBarOptionContainer { right: 50px !important; left: auto !important; bottom: 0 !important; width: 40px !important; height: 44px !important;
+    display: flex !important; align-items: center; justify-content: center; }
+  #optionGlyphIcon { position: static !important; width: auto !important; height: auto !important; font-size: 20px !important; line-height: 1 !important; }
+  #avatarUserImgContainer { right: 6px !important; left: auto !important; bottom: 4px !important; width: 36px !important; height: 36px !important;
+    border-radius: 50% !important; overflow: hidden !important; border: 2px solid #4aa3ff; box-sizing: border-box; }
+  #avatarUserImgContainerInner { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+  #avatarUserImgContainer .avatarImage { position: static !important; width: 100% !important; height: 100% !important;
+    object-fit: cover; object-position: top center; }
+  #footerMenuBar .animationContainer, #chatIndicatorContainer, #loadBalanceStatusContainer,
+  #currencyTicketContainer, #currencyIconGlow, .levelUpHighLightText { display: none !important; }
+
+  /* poziom i XP (własny element #amqLevel, dane czytamy z ukrytego paska AMQ) */
+  #amqLevel { display: none; }
+  #amqLevel.show { display: flex; position: fixed; left: 134px; bottom: 0; width: 70px; height: 44px; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 2000; pointer-events: none; color: #eef1f6; }
+  #amqLevel .lv { font-size: 16px; font-weight: 700; line-height: 1.1; }
+  #amqLevel .xpbar { display: block !important; flex: none !important; width: 56px !important; height: 4px !important; margin-top: 4px; border-radius: 2px; background: #2c323d; overflow: hidden; }
+  #amqLevel .xpfill { display: block !important; height: 4px !important; background: #4aa3ff; }
+
+  /* prywatne rozmowy (tam przychodzą zaproszenia do gry): zakładki jako pasek tuż nad dolną belką */
+  #activeChatScrollContainer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 44px !important; top: auto !important;
+    width: auto !important; height: 40px !important; margin: 0 !important; transform: none !important; overflow-x: auto !important; z-index: 902 !important; }
+
+  /* LOBBY (wersja robocza): górna belka, przycisk Start/Join/Ready na dole, lista graczy między nimi, bez czatu */
+  __L__ #gameChatContainer, __L__ #lobbyCountContainerOuter { display: none !important; }
+  __L__ > .col-xs-9 { width: 100% !important; float: none !important; padding: 0 !important; }
+  __L__ #lobbyPage { width: 100% !important; left: 0 !important; margin: 0 !important; }
+  __L__ #lobbyPage > .topMenuBar { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important;
+    width: auto !important; height: 44px !important; margin: 0 !important; padding: 0 4px !important; box-sizing: border-box;
+    display: flex !important; align-items: center; gap: 4px; background: #1f232b !important; z-index: 60; }
+  __L__ #lbLeaveButton { position: static !important; transform: none !important; width: auto !important; min-width: 80px;
+    height: 44px !important; margin: 0 !important; flex: none; }
+  __L__ #lbLeaveButton * { transform: none !important; }
+  __L__ #lobbyRoomNameContainer { position: static !important; flex: 1; min-width: 0; width: auto !important;
+    height: auto !important; margin: 0 !important; text-align: left; }
+  __L__ #lnSettingsButtonContainer { position: static !important; transform: none !important; width: auto !important;
+    height: auto !important; margin: 0 !important; flex: none; }
+  __L__ #lnSettingsButton { position: static !important; transform: none !important; width: auto !important; height: 36px !important;
+    padding: 0 12px !important; font-size: 13px !important; line-height: 36px !important; }
+  __L__ #lbStartButton { position: fixed !important; left: 12px !important; right: 12px !important; bottom: 56px !important;
+    top: auto !important; width: auto !important; height: 56px !important; margin: 0 !important; transform: none !important;
+    background: #4aa3ff !important; border-radius: 10px !important; z-index: 60; }
+  __L__ #lbStartButton * { transform: none !important; }
+  __L__ #lbStartButton h1 { font-size: 18px !important; font-weight: 700 !important; line-height: 56px !important;
+    color: #0b0c0f !important; margin: 0 !important; }
+  __L__ #lobbyAvatarContainer { position: fixed !important; top: 52px !important; bottom: 124px !important; left: 0 !important;
+    right: 0 !important; width: auto !important; height: auto !important; overflow-y: auto !important;
+    padding: 0 12px !important; box-sizing: border-box; }
+  __L__ #lobbyAvatarContainer { display: flex !important; flex-direction: column; gap: 8px; padding-top: 8px !important; }
+  __L__ .lobbyAvatarRow { display: contents !important; }
+
+  /* karta gracza (wg projektu): avatar po lewej, nick i status w środku, poziom po prawej */
+  __L__ .lobbyAvatar { position: relative !important; transform: none !important; left: 0 !important; top: 0 !important;
+    width: 100% !important; height: 88px !important; margin: 0 !important; padding: 8px 12px 8px 8px !important; box-sizing: border-box;
+    display: grid !important; grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; column-gap: 12px;
+    align-items: center; background: #1f232b !important; border: 1px solid #2c323d !important; border-radius: 10px !important;
+    box-shadow: none !important; overflow: hidden; flex: none; }
+  __L__ .lobbyAvatar.isSelf { border: 2px solid #4aa3ff !important; }
+  __L__ .lobbyAvatar::before, __L__ .lobbyAvatar::after { display: none !important; }
+  __L__ .lobbyAvatar * { transform: none !important; }
+  __L__ .lobbyAvatarImgContainer { grid-column: 1; grid-row: 1 / span 2; position: relative !important; width: 56px !important;
+    height: 72px !important; margin: 0 !important; overflow: hidden; border-radius: 8px; background: #2c323d; }
+  __L__ .lobbyAvatarImgContainerInner { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+  __L__ .lobbyAvatarImgContainerInner .avatarImage { width: 100% !important; height: 100% !important; object-fit: cover; object-position: top center; }
+  __L__ .lobbyAvatarNameContainer { grid-column: 2; grid-row: 1; align-self: end; position: static !important;
+    width: auto !important; height: auto !important; margin: 0 !important; min-width: 0; }
+  __L__ .lobbyAvatarNameContainerInner { position: static !important; width: auto !important; height: auto !important; }
+  __L__ .lobbyAvatarNameContainer h2 { font-size: 16px !important; font-weight: 600 !important; line-height: 1.2 !important; margin: 0 !important;
+    text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  __L__ .lobbyAvatarHostContainer { grid-column: 2; grid-row: 2; align-self: start; position: static !important; width: auto !important;
+    height: auto !important; margin: 0 !important; display: flex !important; align-items: center; gap: 6px; flex-wrap: wrap; }
+  __L__ .lobbyAvatarHostSubTextContainer { position: static !important; width: auto !important; height: auto !important; margin: 0 !important;
+    padding: 1px 6px !important; border: 1px solid #4aa3ff; border-radius: 4px; background: none !important; }
+  __L__ .lobbyAvatarHostSubTextContainer h3 { font-size: 12px !important; font-weight: 600 !important; line-height: 1.3 !important; margin: 0 !important; color: #4aa3ff !important; }
+  __L__ .lobbyAvatarHostContainer::after { content: "Not ready"; font-size: 12px; color: #9aa4b2; }
+  __L__ .lobbyAvatar.lbReady .lobbyAvatarHostContainer::after { content: "✓  Ready"; color: #3ecf6e; }
+  __L__ .lobbyAvatarCommandIcon { font-size: 16px !important; padding: 6px !important; color: #eef1f6; }
+  __L__ .lobbyAvatarLevelContainer { grid-column: 3; grid-row: 1 / span 2; position: static !important; width: auto !important;
+    height: auto !important; margin: 0 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; }
+  __L__ .lobbyAvatarLevelContainer .lobbyAvatarSubTextContainer { position: static !important; width: auto !important; height: auto !important; margin: 0 !important; background: none !important; }
+  __L__ .lobbyAvatarLevelContainer h3 { font-size: 20px !important; font-weight: 700 !important; line-height: 1.1 !important; margin: 0 !important; color: #eef1f6 !important; }
+  __L__ .lobbyAvatarTeamSelector { display: none !important; }
+
   /* pasek graczy nad dolnym paskiem (nasz własny element #amqPlayers) */
   #amqPlayers { display: none; }
   body:has(#quizPage:not(.hidden)) #amqPlayers { display: flex; position: fixed; left: 0; right: 0; bottom: 56px; height: 64px;
     gap: 6px; padding: 6px 12px; box-sizing: border-box; overflow-x: auto; z-index: 40; }
-  #amqPlayers .amqChip { flex: 1 0 96px; max-width: 160px; min-width: 0; background: #1f232b; border: 1px solid #2c323d;
-    border-radius: 8px; padding: 4px 8px; display: flex; flex-direction: column; justify-content: center; color: #eef1f6; }
+  #amqPlayers .amqChip { flex: 1 0 132px; max-width: 190px; min-width: 0; background: #1f232b; border: 1px solid #2c323d;
+    border-radius: 8px; padding: 4px 8px 4px 6px; display: flex; flex-direction: row; align-items: center; gap: 8px; color: #eef1f6; }
   #amqPlayers .amqChip.self { border-color: #4aa3ff; }
+  #amqPlayers .amqChipAv { width: 30px; height: 30px; flex: none; border-radius: 50%; object-fit: cover; object-position: top center;
+    background: #2c323d; border: 2px solid #2c323d; box-sizing: border-box; }
+  #amqPlayers .amqChipTxt { min-width: 0; display: flex; flex-direction: column; }
   #amqPlayers .amqChipName { font-size: 12px; color: #9aa4b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #amqPlayers .amqChipScore { font-size: 20px; font-weight: 700; line-height: 1.1; }
-}`.replaceAll('__Q__', Q).replaceAll('__M__', M).replace('__QUESTS__', HIDE_DAILY_QUESTS
-    ? 'body:has(#quizPage:not(.hidden)) #questContainer { display: none !important; }' : '');
+  #amqPlayers .amqChipTime { font-size: 10px; font-weight: 400; color: #9aa4b2; margin-left: 4px; }
+  #amqPlayers .st-think .amqChipAv { border-color: #4aa3ff; }
+  #amqPlayers .st-correct .amqChipAv { border-color: #3ecf6e; }
+  #amqPlayers .st-correct .amqChipScore::after { content: " ✓"; font-size: 14px; color: #3ecf6e; }
+  #amqPlayers .st-wrong .amqChipAv { border-color: #ff7b7b; }
+  #amqPlayers .st-wrong .amqChipScore::after { content: " ✗"; font-size: 14px; color: #ff7b7b; }
+}`.replaceAll('__Q__', Q).replaceAll('__M__', M).replaceAll('__L__', L).replace('__QUESTS__', HIDE_DAILY_QUESTS
+    ? 'body:has(#quizPage:not(.hidden)) #questContainer, body:has(#lobbyPage:not(.hidden)) #questContainer { display: none !important; }' : '');
 
   const st = document.createElement('style');
   st.id = 'amq-mobile-css';
@@ -149,6 +295,7 @@
   }, 400);
 
   // 2c) pasek graczy: wyniki czytamy z pól #qpStandingContainer (.qpStandingItem > .qpScoreBoardNumber / .qpsPlayerScore / .qpsPlayerName)
+  const avatarByName = {};
   const strip = document.createElement('div');
   strip.id = 'amqPlayers';
   onReady(() => document.body.appendChild(strip));
@@ -159,15 +306,32 @@
       return { y: y ? parseFloat(y[1]) : 0, rank: t('.qpScoreBoardNumber'), score: t('.qpsPlayerScore'),
                name: t('.qpsPlayerName'), self: !!el.querySelector('.qpsPlayerName.self') };
     }).sort((a, b) => a.y - b.y);
+    // avatary zbieramy w lobby (img.avatarImage przy nicku); stan z klasy zewnętrznego elementu avatara w grze
+    document.querySelectorAll('.lobbyAvatar').forEach(card => {
+      const nm = (card.querySelector('.lobbyAvatarNameContainer h2')?.textContent || '').trim();
+      const src = card.querySelector('img.avatarImage')?.getAttribute('src');
+      if (nm && src) avatarByName[nm] = src;
+    });
+    const stateByName = {};
+    document.querySelectorAll('#qpAvatarRowAvatarContainer .qpAvatarContainerOuter').forEach(o => {
+      const nm = (o.querySelector('.qpAvatarName')?.textContent || '').trim();
+      if (!nm) return;
+      const c = o.classList;
+      stateByName[nm] = c.contains('correct') ? 'correct' : (c.contains('wrong') || c.contains('incorrect')) ? 'wrong' : c.contains('think') ? 'think' : 'wait';
+    });
+    items.forEach(p => { p.img = avatarByName[p.name] || ''; p.state = stateByName[p.name] || ''; p.time = answerTime[p.name] ?? null; });
     const key = JSON.stringify(items);
     if (strip.dataset.k === key) return;
     strip.dataset.k = key;
     strip.textContent = '';
     items.forEach(p => {
-      const chip = document.createElement('div'); chip.className = 'amqChip' + (p.self ? ' self' : '');
+      const chip = document.createElement('div'); chip.className = 'amqChip' + (p.self ? ' self' : '') + (p.state ? ' st-' + p.state : '');
+      if (p.img) { const im = document.createElement('img'); im.className = 'amqChipAv'; im.alt = ''; im.src = p.img; chip.appendChild(im); }
+      const box = document.createElement('div'); box.className = 'amqChipTxt';
       const n = document.createElement('span'); n.className = 'amqChipName'; n.textContent = p.rank + '. ' + p.name;
       const sc = document.createElement('span'); sc.className = 'amqChipScore'; sc.textContent = p.score;
-      chip.append(n, sc); strip.appendChild(chip);
+      if (p.time != null) { const tm = document.createElement('span'); tm.className = 'amqChipTime'; tm.textContent = Number(p.time).toFixed(2) + 's'; sc.appendChild(tm); }
+      box.append(n, sc); chip.appendChild(box); strip.appendChild(chip);
     });
   }, 500);
 
@@ -196,6 +360,39 @@
 
   // 3) druga nazwa anime pod główną (dane z gniazda)
   const waitFor = (cond, cb) => { const t = setInterval(() => { if (cond()) { clearInterval(t); cb(); } }, 500); };
+  // 2g) poziom i XP: poziom z .levelText, ułamek paska z przesunięcia #xpBarInner (AMQ wypełnia pasek transformacją)
+  const lvBox = document.createElement('div');
+  lvBox.id = 'amqLevel';
+  lvBox.innerHTML = '<span class="lv"></span><span class="xpbar"><span class="xpfill"></span></span>';
+  onReady(() => document.body.appendChild(lvBox));
+  setInterval(() => {
+    const bar = document.querySelector('#footerMenuBar');
+    const lvl = (document.querySelector('#xpLevelContainer .levelText')?.textContent || '').trim();
+    lvBox.classList.toggle('show', !!(bar && bar.getClientRects().length > 0 && lvl));
+    if (!lvBox.classList.contains('show')) return;
+    const inner = document.querySelector('#xpBarInner');
+    let pct = 0;
+    if (inner && inner.offsetWidth > 0) {
+      try { pct = Math.max(0, Math.min(1, 1 + new DOMMatrix(getComputedStyle(inner).transform).m41 / inner.offsetWidth)); } catch (e) { /* zostaje 0 */ }
+    }
+    lvBox.querySelector('.lv').textContent = 'Lv ' + lvl;
+    lvBox.querySelector('.xpfill').style.width = Math.round(pct * 100) + '%';
+  }, 500);
+
+  // 2f) czas odpowiedzi graczy: "player answered" (na żywo), "answer results" (wartość końcowa); id -> nick z "Game Starting"
+  const idName = {};
+  const answerTime = {};
+  waitFor(() => typeof Listener !== 'undefined', () => {
+    new Listener('Game Starting', d => { (d.players || []).forEach(p => { idName[p.gamePlayerId] = p.name; }); }).bindListener();
+    new Listener('play next song', () => { Object.keys(answerTime).forEach(k => delete answerTime[k]); }).bindListener();
+    new Listener('player answered', d => {
+      (d || []).forEach(a => (a.gamePlayerIds || []).forEach(id => { const n = idName[id]; if (n) answerTime[n] = a.answerTime; }));
+    }).bindListener();
+    new Listener('answer results', d => {
+      (d.players || []).forEach(p => { const n = idName[p.gamePlayerId]; if (n && p.answerTimeing != null) answerTime[n] = p.answerTimeing; });
+    }).bindListener();
+  });
+
   waitFor(() => typeof Listener !== 'undefined', () => {
     let names = [];
     const apply = () => {
@@ -213,11 +410,15 @@
         el.insertAdjacentElement('afterend', sub);
       });
     };
-    new Listener('quiz boss multiple choice', d => {
+    // opcje ABCD z obiema nazwami przychodzą w "play next song" (tryb zwykły) lub "quiz boss multiple choice"
+    const onNames = d => {
+      if (!d || !d.multipleChoiceNames) return;
       document.querySelectorAll('.amqSubName').forEach(e => e.remove());
       document.querySelectorAll('[data-dual]').forEach(e => delete e.dataset.dual);
-      names = d.multipleChoiceNames || [];
-      [0, 100, 300, 800].forEach(ms => setTimeout(apply, ms));
-    }).bindListener();
+      names = d.multipleChoiceNames;
+      [0, 100, 300, 800, 1500].forEach(ms => setTimeout(apply, ms));
+    };
+    new Listener('play next song', onNames).bindListener();
+    new Listener('quiz boss multiple choice', onNames).bindListener();
   });
 })();
