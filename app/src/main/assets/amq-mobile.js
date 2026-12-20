@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.8.5, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
+// @name         AMQ Mobile (v0.9.0, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.8.5
+// @version      0.9.0
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -18,21 +18,28 @@
 
   const onReady = fn => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn());
 
-  // 1) viewport: ustawiamy po wczytaniu strony i pilnujemy, żeby AMQ go nie nadpisało
-  const VP = 'width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover';
+  // 1) viewport: pion = układ mobilny (szerokość urządzenia), poziom = oryginalny układ AMQ skalowany do ~1000 px
+  const isPortrait = () => (screen.orientation && screen.orientation.type
+    ? screen.orientation.type.startsWith('portrait') : matchMedia('(orientation: portrait)').matches);
+  const vpNow = () => (isPortrait()
+    ? 'width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover'
+    : 'width=1000, initial-scale=1, viewport-fit=cover');
   const fixViewport = () => {
     if (!document.head) return;
     const metas = document.querySelectorAll('meta[name=viewport]');
     let m = metas[0];
     if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
     metas.forEach((x, i) => { if (i > 0) x.remove(); });
-    if (m.content !== VP) m.content = VP;
+    const vp = vpNow();
+    if (m.content !== vp) m.content = vp;
   };
   onReady(() => {
     fixViewport();
     new MutationObserver(fixViewport).observe(document.head, { childList: true, subtree: true, attributes: true });
   });
   window.addEventListener('load', fixViewport);
+  window.addEventListener('resize', fixViewport);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', fixViewport);
 
   // 2) CSS — tylko ekran quizu (#quizPage bez .hidden), tylko pion i wąski ekran
   const Q = '#gameChatPage:has(#quizPage:not(.hidden))';
@@ -199,6 +206,9 @@
   /* prywatne rozmowy (tam przychodzą zaproszenia do gry): zakładki jako pasek tuż nad dolną belką */
   #activeChatScrollContainer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 44px !important; top: auto !important;
     width: auto !important; height: 40px !important; margin: 0 !important; transform: none !important; overflow-x: auto !important; z-index: 902 !important; }
+  /* pasek zakładek rozmów nie może blokować kliknięć w przyciski pod nim (np. Start/Join/Ready); same zakładki klikalne */
+  #activeChatScrollContainer { pointer-events: none !important; }
+  #activeChatScrollContainer * { pointer-events: auto; }
 
   /* LOBBY (wersja robocza): górna belka, przycisk Start/Join/Ready na dole, lista graczy między nimi, bez czatu */
   __L__ #gameChatContainer, __L__ #lobbyCountContainerOuter { display: none !important; }
@@ -279,7 +289,7 @@
   #amqPlayers .st-wrong .amqChipAv { border-color: #ff7b7b; }
   #amqPlayers .st-wrong .amqChipScore::after { content: " ✗"; font-size: 14px; color: #ff7b7b; }
 }`.replaceAll('__Q__', Q).replaceAll('__M__', M).replaceAll('__L__', L).replace('__QUESTS__', HIDE_DAILY_QUESTS
-    ? 'body:has(#quizPage:not(.hidden)) #questContainer, body:has(#lobbyPage:not(.hidden)) #questContainer { display: none !important; }' : '');
+    ? 'body:has(#quizPage:not(.hidden)) #questContainer { display: none !important; }' : '');
 
   const st = document.createElement('style');
   st.id = 'amq-mobile-css';
