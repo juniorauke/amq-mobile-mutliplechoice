@@ -1,11 +1,13 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.9.0, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
+// @name         AMQ Mobile (v0.9.1, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.9.0
+// @version      0.9.1
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/juniorauke/amq-mobile-mutliplechoice/main/app/src/main/assets/amq-mobile.js
+// @downloadURL  https://raw.githubusercontent.com/juniorauke/amq-mobile-mutliplechoice/main/app/src/main/assets/amq-mobile.js
 // ==/UserScript==
 
 /* global Listener */

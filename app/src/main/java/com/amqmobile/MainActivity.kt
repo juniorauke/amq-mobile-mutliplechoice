@@ -34,6 +34,9 @@ class MainActivity : AppCompatActivity() {
         }
         hideSystemBars()
 
+        // pozwala podejrzeć stronę z komputera: Chrome → chrome://inspect (telefon przez USB)
+        WebView.setWebContentsDebuggingEnabled(true)
+
         web = WebView(this)
         setContentView(web)
 
@@ -51,7 +54,8 @@ class MainActivity : AppCompatActivity() {
             setAcceptThirdPartyCookies(web, true)
         }
 
-        val script = assets.open("amq-mobile.js").bufferedReader().use { it.readText() }
+        val script = currentScript()
+        refreshScriptInBackground()   // nowa wersja skryptu wchodzi przy następnym uruchomieniu aplikacji
         val hasDocStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (hasDocStart) {
             // skrypt startuje przed skryptami strony (jak @run-at document-start)
@@ -76,6 +80,42 @@ class MainActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState == null) web.loadUrl(home) else web.restoreState(savedInstanceState)
+    }
+
+    // --- skrypt hostowany w repozytorium zamiast na sztywno w APK ---
+    // Źródło: publiczne repozytorium GitHub (plik leży tam samo, gdzie w projekcie: app/src/main/assets/amq-mobile.js).
+    private val scriptUrl =
+        "https://raw.githubusercontent.com/juniorauke/amq-mobile-mutliplechoice/main/app/src/main/assets/amq-mobile.js"
+
+    // Plik w pamięci podręcznej jest związany z wersją zainstalowanej aplikacji: po instalacji nowego APK
+    // stary plik jest ignorowany i do czasu pobrania świeżego używamy kopii wbudowanej w APK.
+    private fun cacheFile(): java.io.File {
+        val stamp = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        return java.io.File(filesDir, "amq-mobile-$stamp.js")
+    }
+
+    private fun currentScript(): String {
+        val f = cacheFile()
+        return if (f.exists() && f.length() > 0) f.readText()
+        else assets.open("amq-mobile.js").bufferedReader().use { it.readText() }
+    }
+
+    private fun refreshScriptInBackground() {
+        val target = cacheFile()
+        Thread {
+            try {
+                val c = java.net.URL(scriptUrl).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 5000
+                c.readTimeout = 8000
+                if (c.responseCode == 200) {
+                    val text = c.inputStream.bufferedReader().use { it.readText() }
+                    // prosta kontrola: to musi wyglądać jak nasz skrypt, a nie strona błędu
+                    if (text.contains("==UserScript==") && text.length > 2000) target.writeText(text)
+                }
+            } catch (e: Exception) {
+                // brak sieci: zostaje poprzednia wersja
+            }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
