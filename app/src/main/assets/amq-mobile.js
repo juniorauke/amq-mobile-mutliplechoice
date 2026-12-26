@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.9.1, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
+// @name         AMQ Mobile (v0.11.3, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.9.1
+// @version      0.11.3
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -110,6 +110,7 @@
   __Q__ .qpMultipleChoiceEntryText { white-space: normal !important; font-size: 17px !important;
     line-height: 1.15 !important; text-align: center; transform: none !important; }
   __Q__ .amqSubName { font-size: 13px; opacity: .75; line-height: 1.1; margin-top: 4px; text-align: center; }
+  __Q__ .qpMultipleChoiceEntryText:empty + .amqSubName { display: none !important; }
   /* Vote Skip: oryginał AMQ chowamy (zostaje w DOM), pokazujemy własny przycisk #amqSkip, który go klika */
   __Q__ #qpVideoSkipContainer { visibility: hidden !important; pointer-events: none !important; }
   #amqSkip { display: none; }
@@ -272,6 +273,32 @@
   __L__ .lobbyAvatarLevelContainer h3 { font-size: 20px !important; font-weight: 700 !important; line-height: 1.1 !important; margin: 0 !important; color: #eef1f6 !important; }
   __L__ .lobbyAvatarTeamSelector { display: none !important; }
 
+  /* faza wyniku: odpowiedzi chowamy, a w ich miejsce pokazujemy kartę z informacjami o piosence i anime (#amqInfo) */
+  #amqInfo { display: none; }
+  html.amq-results body:has(#quizPage:not(.hidden)) #amqInfo { display: flex; flex-direction: column; gap: 12px; position: fixed;
+    left: 12px; right: 12px; top: var(--amq-mc-top, 300px); bottom: 128px; overflow-y: auto; padding: 14px; box-sizing: border-box;
+    background: #1f232b; border: 1px solid #2c323d; border-radius: 10px; color: #eef1f6; z-index: 50; }
+  html.amq-results __Q__ #qpMultipleChoiceContainer { visibility: hidden !important; pointer-events: none !important; }
+  #amqInfo .ai-title { font-size: 18px; font-weight: 700; line-height: 1.2; }
+  #amqInfo .ai-sub { font-size: 15px; color: #c3cad4; line-height: 1.25; margin-top: 2px; }
+  #amqInfo .ai-meta { font-size: 13px; color: #9aa4b2; margin-top: 4px; }
+  #amqInfo .ai-anime { border-top: 1px solid #2c323d; padding-top: 12px; }
+  #amqInfo .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #amqInfo .ai-chip { font-size: 12px; padding: 3px 8px; border: 1px solid #2c323d; border-radius: 6px; color: #eef1f6; background: #14161b; }
+  #amqInfo .ai-genre { border-color: #4aa3ff; color: #4aa3ff; }
+  #amqInfo .ai-tagline { font-size: 12px; color: #9aa4b2; line-height: 1.45; margin-top: 8px; }
+  #amqInfo .ai-answers { border-top: 1px solid #2c323d; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+  #amqInfo .ai-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px auto; grid-template-areas: "who res time" "ans ans ans";
+    column-gap: 8px; row-gap: 2px; align-items: center; padding: 6px 8px; border-radius: 6px; }
+  #amqInfo .ai-row.self { background: #14161b; }
+  #amqInfo .ai-who { grid-area: who; font-size: 12px; color: #9aa4b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #amqInfo .ai-ans { grid-area: ans; font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  #amqInfo .ai-res { grid-area: res; font-weight: 700; text-align: center; }
+  #amqInfo .ai-res.ok { color: #3ecf6e; }
+  #amqInfo .ai-res.bad { color: #ff7b7b; }
+  #amqInfo .ai-time { grid-area: time; color: #9aa4b2; font-size: 11px; text-align: right; }
+
   /* pasek graczy nad dolnym paskiem (nasz własny element #amqPlayers) */
   #amqPlayers { display: none; }
   body:has(#quizPage:not(.hidden)) #amqPlayers { display: flex; position: fixed; left: 0; right: 0; bottom: 56px; height: 64px;
@@ -405,6 +432,69 @@
     }).bindListener();
   });
 
+  // 2h) karta z informacjami o piosence i anime po wyniku rundy (dane: "answer results" -> songInfo)
+  const infoBox = document.createElement('div');
+  infoBox.id = 'amqInfo';
+  onReady(() => document.body.appendChild(infoBox));
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const SONG_TYPE = { 1: 'Opening', 2: 'Ending', 3: 'Insert Song' };
+  const answerText = {};
+  const renderInfo = (si, players) => {
+    infoBox.textContent = '';
+    const song = mk('div', 'ai-song');
+    song.append(mk('div', 'ai-title', si.songName || '—'));
+    const kind = (SONG_TYPE[si.type] || '') + (si.type !== 3 && si.typeNumber ? ' ' + si.typeNumber : '');
+    song.append(mk('div', 'ai-sub', [si.artist, kind].filter(Boolean).join(' · ')));
+    const comp = si.composerInfo && si.composerInfo.name, arr = si.arrangerInfo && si.arrangerInfo.name;
+    const people = [];
+    if (comp && comp !== si.artist) people.push('Kompozytor: ' + comp);
+    if (arr && arr !== si.artist && arr !== comp) people.push('Aranżer: ' + arr);
+    if (people.length) song.append(mk('div', 'ai-meta', people.join(' · ')));
+    const anime = mk('div', 'ai-anime');
+    const nm = si.animeNames || {};
+    anime.append(mk('div', 'ai-title', nm.english || nm.romaji || ''));
+    if (nm.romaji && nm.romaji !== nm.english) anime.append(mk('div', 'ai-sub', nm.romaji));
+    const season = si.vintage && si.vintage.key ? si.vintage.key.split('.').pop() : '';
+    const year = si.vintage && si.vintage.data ? si.vintage.data.year : '';
+    const chips = mk('div', 'ai-chips');
+    [si.animeType, season ? season.charAt(0).toUpperCase() + season.slice(1) + ' ' + year : '', si.animeScore ? 'Ocena ' + si.animeScore : '']
+      .filter(Boolean).forEach(t => chips.append(mk('span', 'ai-chip', t)));
+    anime.append(chips);
+    // gatunki i tagi: szukamy pól kończących się na genre(s)/tag(s) (dokładne nazwy pól do potwierdzenia na żywo)
+    const listOf = re => {
+      const k = Object.keys(si).find(x => re.test(x) && Array.isArray(si[x]));
+      return k ? si[k].map(x => (typeof x === 'string' ? x : (x && (x.name || x.tagName || x.genre)) || '')).filter(Boolean) : [];
+    };
+    const genres = listOf(/genres?$/i), tags = listOf(/tags?$/i);
+    if (genres.length) { const g = mk('div', 'ai-chips'); genres.forEach(t => g.append(mk('span', 'ai-chip ai-genre', t))); anime.append(g); }
+    if (tags.length) anime.append(mk('div', 'ai-tagline', tags.slice(0, 20).join(', ')));
+    infoBox.append(song, anime);
+    // kto jak odpowiedział (odpowiedzi z "player answers", wynik i czas z "answer results")
+    if (players && players.length) {
+      const me = (document.querySelector('#qpStandingContainer .qpsPlayerName.self')?.textContent || '').trim();
+      const box = mk('div', 'ai-answers');
+      players.forEach(p => {
+        const name = idName[p.gamePlayerId] || ('#' + p.gamePlayerId);
+        const row = mk('div', 'ai-row' + (name === me ? ' self' : ''));
+        row.append(mk('span', 'ai-who', name), mk('span', 'ai-ans', answerText[name] || '—'),
+          mk('span', 'ai-res ' + (p.correct ? 'ok' : 'bad'), p.correct ? '✓' : '✗'),
+          mk('span', 'ai-time', p.answerTimeing != null ? Number(p.answerTimeing).toFixed(2) + 's' : ''));
+        box.append(row);
+      });
+      infoBox.append(box);
+    }
+  };
+  waitFor(() => typeof Listener !== 'undefined', () => {
+    new Listener('answer results', d => {
+      if (d && d.songInfo) { renderInfo(d.songInfo, d.players || []); document.documentElement.classList.add('amq-results'); }
+    }).bindListener();
+    new Listener('player answers', d => {
+      ((d && d.answers) || []).forEach(a => { const n = idName[a.gamePlayerId]; if (n) answerText[n] = a.answer || ''; });
+    }).bindListener();
+    ['play next song', 'Game Starting'].forEach(ev =>
+      new Listener(ev, () => { document.documentElement.classList.remove('amq-results'); Object.keys(answerText).forEach(k => delete answerText[k]); }).bindListener());
+  });
+
   waitFor(() => typeof Listener !== 'undefined', () => {
     let names = [];
     const apply = () => {
@@ -432,5 +522,11 @@
     };
     new Listener('play next song', onNames).bindListener();
     new Listener('quiz boss multiple choice', onNames).bindListener();
+    // nowa gra / koniec gry: drugie nazwy z poprzedniej gry nie mogą wisieć, gdy ładuje się pierwsza piosenka
+    ['Game Starting', 'quiz ready', 'quiz over'].forEach(ev => new Listener(ev, () => {
+      names = [];
+      document.querySelectorAll('.amqSubName').forEach(e => e.remove());
+      document.querySelectorAll('[data-dual]').forEach(e => delete e.dataset.dual);
+    }).bindListener());
   });
 })();
