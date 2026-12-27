@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.11.3, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
+// @name         AMQ Mobile (v0.12.3, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.11.3
+// @version      0.12.3
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -112,13 +112,16 @@
   __Q__ .amqSubName { font-size: 13px; opacity: .75; line-height: 1.1; margin-top: 4px; text-align: center; }
   __Q__ .qpMultipleChoiceEntryText:empty + .amqSubName { display: none !important; }
   /* Vote Skip: oryginał AMQ chowamy (zostaje w DOM), pokazujemy własny przycisk #amqSkip, który go klika */
-  __Q__ #qpVideoSkipContainer { visibility: hidden !important; pointer-events: none !important; }
+  __Q__ #qpVideoSkipContainer, __Q__ #qpInputSkipContainer { visibility: hidden !important; pointer-events: none !important; }
   #amqSkip { display: none; }
   #amqSkip.show { display: flex; position: fixed; right: 12px; top: calc(var(--amq-mc-top, 300px) - 68px);
     width: 120px; height: 44px; padding: 0; flex-direction: column !important; align-items: center; justify-content: center;
     background: rgba(0,0,0,.7); color: #eef1f6; border: 1px solid #4aa3ff; border-radius: 10px; z-index: 60; font-family: inherit; }
   #amqSkip .t, #amqSkip .v { display: block !important; }
   #amqSkip .t { font-size: 15px; font-weight: 600; line-height: 1.1; }
+  #amqSkip.voted { background: #1d6b3f; border-color: #3ecf6e; }
+  #amqSkip.voted .t { font-size: 13px; }
+  #amqSkip:active { transform: scale(.96); }
   #amqSkip .v { font-size: 11px; color: #c3cad4; line-height: 1.1; }
 
   /* kontenery strony nie mogą mieć sztywnych 1000 px (wszystkie ekrany) */
@@ -297,7 +300,7 @@
   #amqInfo .ai-res { grid-area: res; font-weight: 700; text-align: center; }
   #amqInfo .ai-res.ok { color: #3ecf6e; }
   #amqInfo .ai-res.bad { color: #ff7b7b; }
-  #amqInfo .ai-time { grid-area: time; color: #9aa4b2; font-size: 11px; text-align: right; }
+  #amqInfo .ai-time { grid-area: time; white-space: nowrap; color: #9aa4b2; font-size: 13px; text-align: right; }
 
   /* pasek graczy nad dolnym paskiem (nasz własny element #amqPlayers) */
   #amqPlayers { display: none; }
@@ -309,7 +312,10 @@
   #amqPlayers .amqChipAv { width: 30px; height: 30px; flex: none; border-radius: 50%; object-fit: cover; object-position: top center;
     background: #2c323d; border: 2px solid #2c323d; box-sizing: border-box; }
   #amqPlayers .amqChipTxt { min-width: 0; display: flex; flex-direction: column; }
-  #amqPlayers .amqChipName { font-size: 12px; color: #9aa4b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #amqPlayers .amqChipName { font-size: 12px; color: #9aa4b2; display: flex; justify-content: space-between; gap: 4px; }
+  #amqPlayers .amqChipName .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #amqPlayers .amqChipList { flex: none; font-size: 13px; line-height: 1.1; }
+  #amqPlayers .owner .amqChipList { color: #4aa3ff; font-weight: 700; }
   #amqPlayers .amqChipScore { font-size: 20px; font-weight: 700; line-height: 1.1; }
   #amqPlayers .amqChipTime { font-size: 10px; font-weight: 400; color: #9aa4b2; margin-left: 4px; }
   #amqPlayers .st-think .amqChipAv { border-color: #4aa3ff; }
@@ -358,16 +364,18 @@
       const c = o.classList;
       stateByName[nm] = c.contains('correct') ? 'correct' : (c.contains('wrong') || c.contains('incorrect')) ? 'wrong' : c.contains('think') ? 'think' : 'wait';
     });
-    items.forEach(p => { p.img = avatarByName[p.name] || ''; p.state = stateByName[p.name] || ''; p.time = answerTime[p.name] ?? null; });
+    items.forEach(p => { p.img = avatarByName[p.name] || ''; p.state = stateByName[p.name] || ''; p.time = answerTime[p.name] ?? null; p.list = listSeen ? (listCount[p.name] ?? 0) : null; p.owner = listOwners.has(p.name); });
     const key = JSON.stringify(items);
     if (strip.dataset.k === key) return;
     strip.dataset.k = key;
     strip.textContent = '';
     items.forEach(p => {
-      const chip = document.createElement('div'); chip.className = 'amqChip' + (p.self ? ' self' : '') + (p.state ? ' st-' + p.state : '');
+      const chip = document.createElement('div'); chip.className = 'amqChip' + (p.self ? ' self' : '') + (p.state ? ' st-' + p.state : '') + (p.owner ? ' owner' : '');
       if (p.img) { const im = document.createElement('img'); im.className = 'amqChipAv'; im.alt = ''; im.src = p.img; chip.appendChild(im); }
       const box = document.createElement('div'); box.className = 'amqChipTxt';
-      const n = document.createElement('span'); n.className = 'amqChipName'; n.textContent = p.rank + '. ' + p.name;
+      const n = document.createElement('span'); n.className = 'amqChipName';
+      const nmTxt = document.createElement('span'); nmTxt.className = 'nm'; nmTxt.textContent = p.rank + '. ' + p.name; n.appendChild(nmTxt);
+      if (p.list != null) { const ls = document.createElement('span'); ls.className = 'amqChipList'; ls.textContent = '♪' + p.list; n.appendChild(ls); }
       const sc = document.createElement('span'); sc.className = 'amqChipScore'; sc.textContent = p.score;
       if (p.time != null) { const tm = document.createElement('span'); tm.className = 'amqChipTime'; tm.textContent = Number(p.time).toFixed(2) + 's'; sc.appendChild(tm); }
       box.append(n, sc); chip.appendChild(box); strip.appendChild(chip);
@@ -378,17 +386,47 @@
   const skipBtn = document.createElement('button');
   skipBtn.id = 'amqSkip';
   skipBtn.innerHTML = '<span class="t">Skip</span><span class="v"></span>';
-  skipBtn.addEventListener('click', () => { document.querySelector('#qpVideoVoteSkip')?.click(); });
+  let skipVoted = false;
+  let lastSkipClick = 0;
+  // AMQ ma dwa skipy: przy odpowiedzi (#qpInput...) w fazie zgadywania i przy wideo (#qpVideo...) po niej; bierzemy ten, który nie ma .hide
+  const activeSkip = () => {
+    const pick = (box, btn, state) => { const c = document.querySelector(box); return c && !c.classList.contains('hide') ? { btn, state } : null; };
+    return pick('#qpInputSkipContainer', '#qpInputVoteSkip', '#qpInputVoteState')
+        || pick('#qpVideoSkipContainer', '#qpVideoVoteSkip', '#qpVideoVoteState');
+  };
+  const stateText = () => { const a = activeSkip(); return a ? (document.querySelector(a.state)?.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+  const votesNow = () => {
+    const t = stateText();
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(t);
+    return m ? +m[1] : 0;
+  };
+  const paintSkip = () => {
+    skipBtn.classList.toggle('voted', skipVoted);
+    const t = skipBtn.querySelector('.t');
+    const label = skipVoted ? '✓ Voted skip' : 'Skip';
+    if (t.textContent !== label) t.textContent = label;
+  };
+  const skipReset = () => { skipVoted = false; paintSkip(); };
+  skipBtn.addEventListener('click', () => {
+    const before = votesNow();
+    lastSkipClick = Date.now();
+    const a = activeSkip();
+    if (a) document.querySelector(a.btn)?.click();
+    // głos potwierdzamy zmianą licznika AMQ: wzrost = zagłosowano, spadek = cofnięto, bez zmiany = bez zmiany stanu
+    setTimeout(() => { const now = votesNow(); if (now > before) skipVoted = true; else if (now < before) skipVoted = false; paintSkip(); }, 500);
+  });
   onReady(() => document.body.appendChild(skipBtn));
   setInterval(() => {
-    const c = document.querySelector('#qpVideoSkipContainer');
-    const on = !!(c && document.querySelector('#quizPage:not(.hidden)') && !c.classList.contains('hide'));
+    const on = !!(activeSkip() && document.querySelector('#quizPage:not(.hidden)'));
     skipBtn.classList.toggle('show', on);
     if (on) {
-      const v = (document.querySelector('#qpVideoVoteState')?.textContent || '').replace(/\s+/g, ' ').trim();
+      const v = stateText();
       const el = skipBtn.querySelector('.v');
       if (el.textContent !== v) el.textContent = v;
     }
+    // licznik AMQ pokazuje zero głosów, a my świecimy na zielono = stan się rozjechał (np. faza się zmieniła), wracamy do "Skip"
+    if (skipVoted && votesNow() === 0 && Date.now() - lastSkipClick > 1500) skipVoted = false;
+    paintSkip();
   }, 300);
 
   // 2e) faza zgadywania = widoczna zasłona tytułu AMQ; klasa na <html> steruje chowaniem poprzedniego tytułu
@@ -421,9 +459,15 @@
   // 2f) czas odpowiedzi graczy: "player answered" (na żywo), "answer results" (wartość końcowa); id -> nick z "Game Starting"
   const idName = {};
   const answerTime = {};
+  const listCount = {};          // ile piosenek z czyjej listy (pole listNumber z "answer results")
+  const listOwners = new Set();  // czyje listy dały bieżącą piosenkę
+  let listSeen = false;          // czy w tej grze w ogóle liczą się listy
   waitFor(() => typeof Listener !== 'undefined', () => {
-    new Listener('Game Starting', d => { (d.players || []).forEach(p => { idName[p.gamePlayerId] = p.name; }); }).bindListener();
-    new Listener('play next song', () => { Object.keys(answerTime).forEach(k => delete answerTime[k]); }).bindListener();
+    new Listener('Game Starting', d => {
+      (d.players || []).forEach(p => { idName[p.gamePlayerId] = p.name; });
+      Object.keys(listCount).forEach(k => delete listCount[k]); listOwners.clear(); listSeen = false;
+    }).bindListener();
+    new Listener('play next song', () => { Object.keys(answerTime).forEach(k => delete answerTime[k]); listOwners.clear(); }).bindListener();
     new Listener('player answered', d => {
       (d || []).forEach(a => (a.gamePlayerIds || []).forEach(id => { const n = idName[id]; if (n) answerTime[n] = a.answerTime; }));
     }).bindListener();
@@ -439,7 +483,7 @@
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const SONG_TYPE = { 1: 'Opening', 2: 'Ending', 3: 'Insert Song' };
   const answerText = {};
-  const renderInfo = (si, players) => {
+  const renderInfo = (si, players, owners) => {
     infoBox.textContent = '';
     const song = mk('div', 'ai-song');
     song.append(mk('div', 'ai-title', si.songName || '—'));
@@ -450,6 +494,7 @@
     if (comp && comp !== si.artist) people.push('Kompozytor: ' + comp);
     if (arr && arr !== si.artist && arr !== comp) people.push('Aranżer: ' + arr);
     if (people.length) song.append(mk('div', 'ai-meta', people.join(' · ')));
+    if (owners && owners.length) song.append(mk('div', 'ai-meta', 'Z listy: ' + owners.join(', ')));
     const anime = mk('div', 'ai-anime');
     const nm = si.animeNames || {};
     anime.append(mk('div', 'ai-title', nm.english || nm.romaji || ''));
@@ -478,7 +523,7 @@
         const row = mk('div', 'ai-row' + (name === me ? ' self' : ''));
         row.append(mk('span', 'ai-who', name), mk('span', 'ai-ans', answerText[name] || '—'),
           mk('span', 'ai-res ' + (p.correct ? 'ok' : 'bad'), p.correct ? '✓' : '✗'),
-          mk('span', 'ai-time', p.answerTimeing != null ? Number(p.answerTimeing).toFixed(2) + 's' : ''));
+          mk('span', 'ai-time', [p.answerTimeing != null ? Number(p.answerTimeing).toFixed(2) + 's' : '', listSeen ? '♪' + (listCount[name] ?? 0) : ''].filter(Boolean).join(' · ')));
         box.append(row);
       });
       infoBox.append(box);
@@ -486,13 +531,25 @@
   };
   waitFor(() => typeof Listener !== 'undefined', () => {
     new Listener('answer results', d => {
-      if (d && d.songInfo) { renderInfo(d.songInfo, d.players || []); document.documentElement.classList.add('amq-results'); }
+      if (d && d.songInfo) {
+        const owners = [];
+        (d.players || []).forEach(p => {
+          const n = idName[p.gamePlayerId]; if (!n) return;
+          const cur = p.listNumber || 0;
+          if (cur > (listCount[n] || 0)) { owners.push(n); listOwners.add(n); }
+          listCount[n] = cur; if (cur > 0) listSeen = true;
+        });
+        renderInfo(d.songInfo, d.players || [], owners);
+        document.documentElement.classList.add('amq-results');
+      }
+      skipReset();
     }).bindListener();
+    new Listener('guess phase over', () => skipReset()).bindListener();
     new Listener('player answers', d => {
       ((d && d.answers) || []).forEach(a => { const n = idName[a.gamePlayerId]; if (n) answerText[n] = a.answer || ''; });
     }).bindListener();
     ['play next song', 'Game Starting'].forEach(ev =>
-      new Listener(ev, () => { document.documentElement.classList.remove('amq-results'); Object.keys(answerText).forEach(k => delete answerText[k]); }).bindListener());
+      new Listener(ev, () => { document.documentElement.classList.remove('amq-results'); Object.keys(answerText).forEach(k => delete answerText[k]); skipReset(); }).bindListener());
   });
 
   waitFor(() => typeof Listener !== 'undefined', () => {
