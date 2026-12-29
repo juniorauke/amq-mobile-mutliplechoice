@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AMQ Mobile (v0.12.3, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
+// @name         AMQ Mobile (v0.13.1, gra ABCD + menu + lobby (robocze) + dolny pasek + panel znajomych)
 // @namespace    amq-mobile
-// @version      0.12.3
+// @version      0.13.1
 // @description  Pionowy, mobilny układ ekranu gry w trybie ABCD + druga nazwa anime na przyciskach
 // @match        https://animemusicquiz.com/*
 // @run-at       document-start
@@ -280,7 +280,7 @@
   #amqInfo { display: none; }
   html.amq-results body:has(#quizPage:not(.hidden)) #amqInfo { display: flex; flex-direction: column; gap: 12px; position: fixed;
     left: 12px; right: 12px; top: var(--amq-mc-top, 300px); bottom: 128px; overflow-y: auto; padding: 14px; box-sizing: border-box;
-    background: #1f232b; border: 1px solid #2c323d; border-radius: 10px; color: #eef1f6; z-index: 50; }
+    background: #1f232b; border: 1px solid #2c323d; border-radius: 10px; color: #eef1f6; z-index: 3; }
   html.amq-results __Q__ #qpMultipleChoiceContainer { visibility: hidden !important; pointer-events: none !important; }
   #amqInfo .ai-title { font-size: 18px; font-weight: 700; line-height: 1.2; }
   #amqInfo .ai-sub { font-size: 15px; color: #c3cad4; line-height: 1.25; margin-top: 2px; }
@@ -300,7 +300,7 @@
   #amqInfo .ai-res { grid-area: res; font-weight: 700; text-align: center; }
   #amqInfo .ai-res.ok { color: #3ecf6e; }
   #amqInfo .ai-res.bad { color: #ff7b7b; }
-  #amqInfo .ai-time { grid-area: time; white-space: nowrap; color: #9aa4b2; font-size: 13px; text-align: right; }
+  #amqInfo .ai-time { grid-area: time; white-space: nowrap; color: #c3cad4; font-size: 15px; font-weight: 600; text-align: right; }
 
   /* pasek graczy nad dolnym paskiem (nasz własny element #amqPlayers) */
   #amqPlayers { display: none; }
@@ -317,7 +317,7 @@
   #amqPlayers .amqChipList { flex: none; font-size: 13px; line-height: 1.1; }
   #amqPlayers .owner .amqChipList { color: #4aa3ff; font-weight: 700; }
   #amqPlayers .amqChipScore { font-size: 20px; font-weight: 700; line-height: 1.1; }
-  #amqPlayers .amqChipTime { font-size: 10px; font-weight: 400; color: #9aa4b2; margin-left: 4px; }
+  #amqPlayers .amqChipLvl { font-size: 11px; font-weight: 400; color: #9aa4b2; margin-left: 6px; }
   #amqPlayers .st-think .amqChipAv { border-color: #4aa3ff; }
   #amqPlayers .st-correct .amqChipAv { border-color: #3ecf6e; }
   #amqPlayers .st-correct .amqChipScore::after { content: " ✓"; font-size: 14px; color: #3ecf6e; }
@@ -341,6 +341,7 @@
 
   // 2c) pasek graczy: wyniki czytamy z pól #qpStandingContainer (.qpStandingItem > .qpScoreBoardNumber / .qpsPlayerScore / .qpsPlayerName)
   const avatarByName = {};
+  const levelByName = {};
   const strip = document.createElement('div');
   strip.id = 'amqPlayers';
   onReady(() => document.body.appendChild(strip));
@@ -356,6 +357,8 @@
       const nm = (card.querySelector('.lobbyAvatarNameContainer h2')?.textContent || '').trim();
       const src = card.querySelector('img.avatarImage')?.getAttribute('src');
       if (nm && src) avatarByName[nm] = src;
+      const lv = (card.querySelector('.lobbyAvatarLevelContainer h3')?.textContent || '').trim();
+      if (nm && lv) levelByName[nm] = lv;
     });
     const stateByName = {};
     document.querySelectorAll('#qpAvatarRowAvatarContainer .qpAvatarContainerOuter').forEach(o => {
@@ -364,7 +367,7 @@
       const c = o.classList;
       stateByName[nm] = c.contains('correct') ? 'correct' : (c.contains('wrong') || c.contains('incorrect')) ? 'wrong' : c.contains('think') ? 'think' : 'wait';
     });
-    items.forEach(p => { p.img = avatarByName[p.name] || ''; p.state = stateByName[p.name] || ''; p.time = answerTime[p.name] ?? null; p.list = listSeen ? (listCount[p.name] ?? 0) : null; p.owner = listOwners.has(p.name); });
+    items.forEach(p => { p.img = avatarByName[p.name] || ''; p.state = stateByName[p.name] || ''; p.lvl = levelByName[p.name] || ''; p.list = listSeen ? (listCount[p.name] ?? 0) : null; p.owner = listOwners.has(p.name); });
     const key = JSON.stringify(items);
     if (strip.dataset.k === key) return;
     strip.dataset.k = key;
@@ -377,7 +380,7 @@
       const nmTxt = document.createElement('span'); nmTxt.className = 'nm'; nmTxt.textContent = p.rank + '. ' + p.name; n.appendChild(nmTxt);
       if (p.list != null) { const ls = document.createElement('span'); ls.className = 'amqChipList'; ls.textContent = '♪' + p.list; n.appendChild(ls); }
       const sc = document.createElement('span'); sc.className = 'amqChipScore'; sc.textContent = p.score;
-      if (p.time != null) { const tm = document.createElement('span'); tm.className = 'amqChipTime'; tm.textContent = Number(p.time).toFixed(2) + 's'; sc.appendChild(tm); }
+      if (p.lvl) { const lv = document.createElement('span'); lv.className = 'amqChipLvl'; lv.textContent = 'Lv ' + p.lvl; sc.appendChild(lv); }
       box.append(n, sc); chip.appendChild(box); strip.appendChild(chip);
     });
   }, 500);
@@ -388,6 +391,7 @@
   skipBtn.innerHTML = '<span class="t">Skip</span><span class="v"></span>';
   let skipVoted = false;
   let lastSkipClick = 0;
+  let seenVotes = false;   // czy po naszym kliknięciu licznik AMQ w ogóle pokazał głos (>0)
   // AMQ ma dwa skipy: przy odpowiedzi (#qpInput...) w fazie zgadywania i przy wideo (#qpVideo...) po niej; bierzemy ten, który nie ma .hide
   const activeSkip = () => {
     const pick = (box, btn, state) => { const c = document.querySelector(box); return c && !c.classList.contains('hide') ? { btn, state } : null; };
@@ -413,7 +417,14 @@
     const a = activeSkip();
     if (a) document.querySelector(a.btn)?.click();
     // głos potwierdzamy zmianą licznika AMQ: wzrost = zagłosowano, spadek = cofnięto, bez zmiany = bez zmiany stanu
-    setTimeout(() => { const now = votesNow(); if (now > before) skipVoted = true; else if (now < before) skipVoted = false; paintSkip(); }, 500);
+    skipVoted = !skipVoted;   // od razu pokazujemy zmianę (zielony / zwykły), potem korygujemy licznikiem
+    seenVotes = false;
+    paintSkip();
+    setTimeout(() => {
+      const now = votesNow();
+      if (now > before) { skipVoted = true; seenVotes = true; } else if (now < before) skipVoted = false;
+      paintSkip();
+    }, 500);
   });
   onReady(() => document.body.appendChild(skipBtn));
   setInterval(() => {
@@ -425,7 +436,8 @@
       if (el.textContent !== v) el.textContent = v;
     }
     // licznik AMQ pokazuje zero głosów, a my świecimy na zielono = stan się rozjechał (np. faza się zmieniła), wracamy do "Skip"
-    if (skipVoted && votesNow() === 0 && Date.now() - lastSkipClick > 1500) skipVoted = false;
+    if (votesNow() > 0) seenVotes = true;
+    if (skipVoted && seenVotes && votesNow() === 0 && Date.now() - lastSkipClick > 1500) skipVoted = false;
     paintSkip();
   }, 300);
 
@@ -464,7 +476,7 @@
   let listSeen = false;          // czy w tej grze w ogóle liczą się listy
   waitFor(() => typeof Listener !== 'undefined', () => {
     new Listener('Game Starting', d => {
-      (d.players || []).forEach(p => { idName[p.gamePlayerId] = p.name; });
+      (d.players || []).forEach(p => { idName[p.gamePlayerId] = p.name; if (p.level != null) levelByName[p.name] = p.level; });
       Object.keys(listCount).forEach(k => delete listCount[k]); listOwners.clear(); listSeen = false;
     }).bindListener();
     new Listener('play next song', () => { Object.keys(answerTime).forEach(k => delete answerTime[k]); listOwners.clear(); }).bindListener();
@@ -502,7 +514,8 @@
     const season = si.vintage && si.vintage.key ? si.vintage.key.split('.').pop() : '';
     const year = si.vintage && si.vintage.data ? si.vintage.data.year : '';
     const chips = mk('div', 'ai-chips');
-    [si.animeType, season ? season.charAt(0).toUpperCase() + season.slice(1) + ' ' + year : '', si.animeScore ? 'Ocena ' + si.animeScore : '']
+    const cap = t => (t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : t);
+    [cap(si.animeType), season ? season.charAt(0).toUpperCase() + season.slice(1) + ' ' + year : '', si.animeScore ? 'Ocena ' + si.animeScore : '']
       .filter(Boolean).forEach(t => chips.append(mk('span', 'ai-chip', t)));
     anime.append(chips);
     // gatunki i tagi: szukamy pól kończących się na genre(s)/tag(s) (dokładne nazwy pól do potwierdzenia na żywo)
@@ -535,6 +548,7 @@
         const owners = [];
         (d.players || []).forEach(p => {
           const n = idName[p.gamePlayerId]; if (!n) return;
+          if (p.level != null) levelByName[n] = p.level;
           const cur = p.listNumber || 0;
           if (cur > (listCount[n] || 0)) { owners.push(n); listOwners.add(n); }
           listCount[n] = cur; if (cur > 0) listSeen = true;

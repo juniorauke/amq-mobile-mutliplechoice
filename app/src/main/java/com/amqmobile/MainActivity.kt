@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() { moveTaskToBack(true) }  // gra ma własny przycisk "Leave"
         })
 
-        if (savedInstanceState == null) web.loadUrl(home) else web.restoreState(savedInstanceState)
+        if (savedInstanceState == null) web.loadUrl(linkFrom(intent) ?: home) else web.restoreState(savedInstanceState)
     }
 
     // --- skrypt hostowany w repozytorium zamiast na sztywno w APK ---
@@ -121,6 +121,22 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    // --- zaproszenia do pokoi: https://animemusicquiz.com/invite?roomId=...&password=... ---
+    // Adres z linku, który otworzył aplikację (tylko animemusicquiz.com po https)
+    private fun linkFrom(i: Intent?): String? {
+        val u = i?.data ?: return null
+        val host = u.host ?: return null
+        val ok = u.scheme == "https" && (host == "animemusicquiz.com" || host.endsWith(".animemusicquiz.com"))
+        return if (ok) u.toString() else null
+    }
+
+    // Aplikacja już działa, a ktoś kliknął kolejny link (launchMode=singleTask)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        linkFrom(intent)?.let { web.loadUrl(it) }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
